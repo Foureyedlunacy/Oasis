@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+.body {
+  @apply bg-sky-200 text-sky-200;}
+
+@theme inline {
+  --font-heading: var(--font-borel);
+  --font-body: var(--font-varela);
+}
+.leaflet-control-attribution {
+  display: none;
+}
