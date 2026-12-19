@@ -1,21 +1,11 @@
 'use client'
 
-
 import { createContext, useContext, useState, ReactNode } from 'react'
-import { LEVELS, COLOURMAPS, VARIABLES } from '@/components/OceanMap'
-import type { Colourmap, VariableKey } from '@/components/OceanMap'
+import { LEVELS } from '@/components/OceanMap'
+import type { OceanFormValues } from '@/components/OceanMap'
+import { MarkerProvider } from '@/context/MarkerContext'
 
-export type FormState = {
-   data: VariableKey      // was: string
-  color: Colourmap 
-  depth: string
-  date: string
-  max_lat: string
-  min_lat: string
-  max_long: string
-  min_long: string
-  label:boolean
-}
+export type FormState = OceanFormValues
 
 type FormContextType = {
   form: FormState
@@ -26,20 +16,27 @@ const FormContext = createContext<FormContextType | null>(null)
 
 export function FormProvider({ children }: { children: ReactNode }) {
   const [form, setForm] = useState<FormState>({
+    group: 'physics',
     data: 'thetao',
     color: 'thermal',
     depth: String(LEVELS[0]),
+    period: 'day',
     date: '',
+    ocean: 'global',
     max_lat: '85',
-    min_lat: '-85',
+    min_lat: '-80',
     max_long: '180',
     min_long: '-180',
-    label:true
+    label: true,
+    borders: true,
+    markers: true,
+    vectors: false,
   })
 
+  // MarkerProvider sits here so every map and the marker list share one marker store
   return (
     <FormContext.Provider value={{ form, setForm }}>
-      {children}
+      <MarkerProvider>{children}</MarkerProvider>
     </FormContext.Provider>
   )
 }

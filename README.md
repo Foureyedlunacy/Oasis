@@ -38,18 +38,21 @@ Oasis
 frontend/
 ├── src/app/          # routes
 ├── src/components/   # UI and 3D components
-└── public/           # models, textures, fonts
+└── public/           # logos and moree.
+└──
 ```
 
 ## Screenshots
 
-![Home page](./screenshots/home.png)
+![latest 2d map page](./screenshots/latest2d.png)
+![latest globe page](./screenshots/latest3d globe.png)
 
 ## Data Sources & Credits
 
 - Map tiles: Esri
 - Ocean data: Copernicus Marine Service
+https://marine.copernicus.eu/
 
 ## Author
 
-Your Name
+Foureyedlunacy-Gyanshu kushwaha
