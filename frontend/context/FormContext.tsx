@@ -21,7 +21,7 @@ export function FormProvider({ children }: { children: ReactNode }) {
     color: 'thermal',
     depth: String(LEVELS[0]),
     period: 'day',
-    date: '',
+    date: '2008-2-11',
     ocean: 'global',
     max_lat: '85',
     min_lat: '-80',

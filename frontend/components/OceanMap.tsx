@@ -22,6 +22,7 @@ const ENV = {
   VERSION_BGC: process.env.NEXT_PUBLIC_CMEMS_VERSION_BGC,
   VERSION_WAV: process.env.NEXT_PUBLIC_CMEMS_VERSION_WAV,
   VERSION_ALGAE: process.env.NEXT_PUBLIC_CMEMS_VERSION_ALGAE,
+  VERSION_PHY_SST_ANOM: process.env.NEXT_PUBLIC_CMEMS_VERSION_PHY_SST_ANOM,
   DS_PHY_2D: process.env.NEXT_PUBLIC_CMEMS_DS_PHY_2D,
   DS_PHY_THETAO: process.env.NEXT_PUBLIC_CMEMS_DS_PHY_THETAO,
   DS_PHY_SO: process.env.NEXT_PUBLIC_CMEMS_DS_PHY_SO,
@@ -68,6 +69,8 @@ interface DatasetDef {
   periods: Partial<Record<Period, string>>;
   /** Instantaneous (not averaged) data needs a full timestamp. */
   instant?: boolean;
+  /** Version suffix of this dataset when it differs from its product's. */
+  version?: string;
 }
 
 const DAY_MONTH = { day: "P1D", month: "P1M" };
@@ -79,7 +82,7 @@ export const DATASETS: Record<DatasetKey, DatasetDef> = {
   so: { product: "phy", template: ENV.DS_PHY_SO, envName: "NEXT_PUBLIC_CMEMS_DS_PHY_SO", periods: DAY_MONTH },
   cur: { product: "phy", template: ENV.DS_PHY_CUR, envName: "NEXT_PUBLIC_CMEMS_DS_PHY_CUR", periods: DAY_MONTH },
   wcur: { product: "phy", template: ENV.DS_PHY_WCUR, envName: "NEXT_PUBLIC_CMEMS_DS_PHY_WCUR", periods: DAY_MONTH },
-  sstAnom: { product: "phy", template: ENV.DS_PHY_SST_ANOM, envName: "NEXT_PUBLIC_CMEMS_DS_PHY_SST_ANOM", periods: DAY_MONTH },
+  sstAnom: { product: "phy", template: ENV.DS_PHY_SST_ANOM, envName: "NEXT_PUBLIC_CMEMS_DS_PHY_SST_ANOM", periods: DAY_MONTH, version: ENV.VERSION_PHY_SST_ANOM },
   // Biogeochemistry
   bgcBio: { product: "bgc", template: ENV.DS_BGC_BIO, envName: "NEXT_PUBLIC_CMEMS_DS_BGC_BIO", periods: DAY_MONTH },
   bgcPft: { product: "bgc", template: ENV.DS_BGC_PFT, envName: "NEXT_PUBLIC_CMEMS_DS_BGC_PFT", periods: DAY_MONTH },
@@ -216,8 +219,7 @@ export const GROUPS = {
   enso: {
     label: "El Niño / La Niña",
     variables: {
-      // Variable name for the anomaly layer: check it in GetCapabilities if the map stays empty.
-      sst_anomaly: v("sstAnom", "Sea surface temperature anomaly", "°C", { cmap: "balance", range: [-3, 3] }),
+      sea_surface_temperature_anomaly: v("sstAnom", "Sea surface temperature anomaly", "°C", { cmap: "balance", range: [-3, 3] }),
     },
   },
   algae: {
@@ -313,7 +315,9 @@ export function getPeriodLimits(period: Period) {
   return period === "month" ? { min: "2021-10", max: today.slice(0, 7) } : { min: "2021", max: today.slice(0, 4) };
 }
 
-function dateProblem(period: Period, date: string): string | null {
+function dateProblem(period: Period, date: string, checkRange: boolean): string | null {
+  // The range check reads the clock, which Next.js does not allow while prerendering
+  if (!checkRange) return null;
   // No date yet (first render): do not read the clock, it is not allowed while Next.js prerenders
   if (!date) return "Pick a date.";
   const { min, max } = getPeriodLimits(period);
@@ -357,6 +361,8 @@ export function resolveLayer(
   variable: string,
   period: Period,
   date: string,
+  /** Check the date against the allowed range. Needs the clock, so leave it off while prerendering. */
+  checkRange = true,
 ): ResolvedLayer | ResolveFail {
   const g = group ?? findGroup(variable);
   const def = g ? (GROUPS[g] as GroupDef).variables[variable] : undefined;
@@ -381,11 +387,11 @@ export function resolveLayer(
     }
   }
 
-  const problem = dateProblem(period, date);
+  const problem = dateProblem(period, date, checkRange);
   if (problem) return { ok: false, error: problem };
 
   const code = ds.periods[periodUsed]!;
-  const datasetId = ds.template.replace("{P}", code) + product.version;
+  const datasetId = ds.template.replace("{P}", code) + (ds.version ?? product.version);
   const time =
     periodUsed === "day" ? (ds.instant ? `${date}T00:00:00Z` : date) : `${date.slice(0, 7)}-01`; // monthly means are stamped on the 1st
 
@@ -477,6 +483,11 @@ export interface OceanMapProps {
   onDepthTextureUrl?: (url: string | null) => void;
   /** Depth image in black and white, handy for bumpMap or displacementMap. */
   depthGrayscale?: boolean;
+  /**
+   * Receives a transparent image holding only borders and labels (showBorders / showLabels), same size and
+   * alignment as the data and depth textures. When set, the data texture no longer draws them itself.
+   */
+  onOverlayTextureUrl?: (url: string | null) => void;
   /** Show the built-in loading overlay. On by default. */
   showLoader?: boolean;
   /** Fires when loading starts or stops, if you want your own loader. */
@@ -546,6 +557,22 @@ type TextureSettings = Pick<
   | "group" | "variable" | "period" | "date" | "depth" | "colourmap" | "reverse" | "rangeMin" | "rangeMax"
   | "box" | "refreshKey" | "showBorders" | "showLabels" | "transparentLand"
 >;
+
+/**
+ * Frees an old blob url a while after a new one replaces it. Revoking at once breaks three.js,
+ * which may still be loading the old image (Fast Refresh and Strict Mode re-run effects too).
+ */
+function useRevokeLater(url: string | null, delay = 15000) {
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = url;
+    if (old && old !== url) {
+      const timer = setTimeout(() => URL.revokeObjectURL(old), delay);
+      return () => clearTimeout(timer);
+    }
+  }, [url, delay]);
+}
 
 const loadTile = (src: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {
@@ -821,10 +848,7 @@ function useStitchedTexture(settings: TextureSettings, zoom: number, enabled: bo
   }, [enabled, group, variable, period, date, depth, colourmap, reverse, rangeMin, rangeMax, latMin, latMax, lonMin, lonMax, refreshKey, showBorders, showLabels, transparentLand, zoom]);
 
   // Free the previous image once a new one replaces it
-  useEffect(() => {
-    if (!url) return;
-    return () => URL.revokeObjectURL(url);
-  }, [url]);
+  useRevokeLater(url);
 
   return { url, loading, error };
 }
@@ -911,10 +935,7 @@ function useStitchedDepth(
     };
   }, [enabled, depthGrayscale, latMin, latMax, lonMin, lonMax, zoom]);
 
-  useEffect(() => {
-    if (!url) return;
-    return () => URL.revokeObjectURL(url);
-  }, [url]);
+  useRevokeLater(url);
 
   return { url, loading, error };
 }
@@ -927,6 +948,69 @@ export function useOceanDepthTexture(
 ) {
   const { box } = formToProps(form);
   return useStitchedDepth({ box, depthGrayscale: options.grayscale }, zoom, true);
+}
+
+/* ------------------------------------------------------------------ */
+/* Borders and labels texture (transparent), aligned with the others    */
+/* ------------------------------------------------------------------ */
+
+// Same canvas size and projection as the data and depth textures, so all three line up pixel for pixel.
+// Everything except borders and labels stays see-through, so it can sit on a second sphere above the data one.
+function useStitchedOverlay(
+  settings: { showBorders?: boolean; showLabels?: boolean },
+  zoom: number,
+  enabled: boolean,
+) {
+  const { showBorders = true, showLabels = true } = settings;
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    setLoading(true);
+
+    const jobs: Promise<HTMLCanvasElement>[] = [];
+    if (showBorders) jobs.push(loadOverlay("Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", zoom + 1));
+    if (showLabels) jobs.push(loadOverlay("Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", zoom + 1));
+
+    Promise.all(jobs).then((images) => {
+      if (cancelled) return;
+      const size = 2 ** (zoom + 1) * 256; // equals the data texture width
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size / 2; // equals the data texture height
+      const ctx = canvas.getContext("2d")!;
+      images.forEach((image) => ctx.drawImage(image, 0, 0));
+      smoothSeam(canvas);
+      canvas.toBlob((blob) => {
+        if (cancelled || !blob) return;
+        setUrl(URL.createObjectURL(blob));
+        setLoading(false);
+      }, "image/png");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, showBorders, showLabels, zoom]);
+
+  useRevokeLater(url);
+
+  return { url, loading };
+}
+
+/** Transparent borders and labels image with the same size and alignment as useOceanTexture and useOceanDepthTexture. */
+export function useOceanOverlayTexture(
+  form: OceanFormValues,
+  zoom = 3,
+  options: { borders?: boolean; labels?: boolean } = {},
+) {
+  return useStitchedOverlay(
+    { showBorders: options.borders ?? form.borders, showLabels: options.labels ?? form.label },
+    zoom,
+    true,
+  );
 }
 
 /* ================================================================== */
@@ -1124,6 +1208,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   transparentLand = false,
   onDepthTextureUrl,
   depthGrayscale = false,
+  onOverlayTextureUrl,
   showLoader = true,
   onLoadingChange,
 }, ref) {
@@ -1146,8 +1231,8 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   const box: Box = ocean && ocean !== "custom" ? REGIONS[ocean].box : boxProp;
 
   // Always call the latest callbacks without re-running the effects
-  const callbacks = useRef({ onStatus, onTestTileUrl, onPick, onTextureUrl, onLoadingChange, onDepthTextureUrl, onError });
-  callbacks.current = { onStatus, onTestTileUrl, onPick, onTextureUrl, onLoadingChange, onDepthTextureUrl, onError };
+  const callbacks = useRef({ onStatus, onTestTileUrl, onPick, onTextureUrl, onLoadingChange, onDepthTextureUrl, onOverlayTextureUrl, onError });
+  callbacks.current = { onStatus, onTestTileUrl, onPick, onTextureUrl, onLoadingChange, onDepthTextureUrl, onOverlayTextureUrl, onError };
   const report = (message: string) => callbacks.current.onStatus?.(message);
 
   // Markers: one shared store, this map reads the list with its markerId
@@ -1165,7 +1250,12 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   const cacheBust = useMemo(() => (refreshTotal ? Date.now() : 0), [refreshTotal]);
 
   // What to show, worked out from group, variable, period and date
-  const resolved = useMemo(() => resolveLayer(group, variable, period, date), [group, variable, period, date]);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const resolved = useMemo(
+    () => resolveLayer(group, variable, period, date, mounted),
+    [group, variable, period, date, mounted],
+  );
   const [tileError, setTileError] = useState<string | null>(null);
   const [vectorError, setVectorError] = useState<string | null>(null);
   const errorMessage = !resolved.ok ? resolved.error : tileError ?? vectorError;
@@ -1176,7 +1266,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
 
   // Globe texture, only when someone asks for it
   const texture = useStitchedTexture(
-    { group, variable, period, date, depth, colourmap, reverse, rangeMin, rangeMax, box, refreshKey: cacheBust, showBorders, showLabels, transparentLand },
+    { group, variable, period, date, depth, colourmap, reverse, rangeMin, rangeMax, box, refreshKey: cacheBust, showBorders: showBorders && !onOverlayTextureUrl, showLabels: showLabels && !onOverlayTextureUrl, transparentLand },
     textureZoom,
     Boolean(onTextureUrl),
   );
@@ -1190,9 +1280,15 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
     callbacks.current.onDepthTextureUrl?.(depth_.url);
   }, [depth_.url]);
 
+  // Transparent borders and labels image, only when someone asks for it
+  const overlay_ = useStitchedOverlay({ showBorders, showLabels }, textureZoom, Boolean(onOverlayTextureUrl));
+  useEffect(() => {
+    callbacks.current.onOverlayTextureUrl?.(overlay_.url);
+  }, [overlay_.url]);
+
   // Loading state for the flat map and the texture
   const [mapLoading, setMapLoading] = useState(false);
-  const isLoading = mapLoading || texture.loading || depth_.loading;
+  const isLoading = mapLoading || texture.loading || depth_.loading || overlay_.loading;
   useEffect(() => {
     callbacks.current.onLoadingChange?.(isLoading);
   }, [isLoading]);

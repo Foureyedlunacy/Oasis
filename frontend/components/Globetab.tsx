@@ -1,11 +1,13 @@
 "use client"
 import OceanGlobe from "./UI/Globe";
+import { Buttonbar } from "./Volumetab";
 
 export default function Globetab(){
     return<>
-    <div className=" grid grid-cols-1 md:grid-cols-2 h-[60vh] p-5 gap-3">
-        <div className=" md:w-[27vw] aspect-square">
+    <div className=" flex flex-col md:flex-row h-[60vh] p-5 gap-3">
+        <div className=" md:w-[27vw] w-full h-[100vw] md:h-[27vw] aspect-square">
     <OceanGlobe/></div>
+    <Buttonbar link="/globe"/>
     <div className=" md:h-full bg-white">
         hello
     </div>
