@@ -118,7 +118,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
           />
         )}
         {form.period === "year" && (
-          <select
+          <select className="bg-sky-400"
             id="date"
             value={form.date.slice(0, 4)}
             onChange={(e) =>
@@ -134,7 +134,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
 
       <div className={row}>
         <label htmlFor="group">Data group</label>
-        <select id="group" value={form.group} onChange={(e) => onGroup(e.target.value as GroupKey)}>
+        <select id="group" className="bg-sky-400" value={form.group} onChange={(e) => onGroup(e.target.value as GroupKey)}>
           {GROUP_KEYS.map((key) => (
             <option key={key} value={key}>{GROUPS[key].label}</option>
           ))}
@@ -152,7 +152,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
 
       <div className={row}>
         <label htmlFor="color">Map color</label>
-        <select
+        <select className="bg-sky-400"
           id="color"
           value={form.color}
           onChange={(e) => setForm((prev) => ({ ...prev, color: e.target.value as Colourmap }))}
@@ -166,7 +166,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
       {def?.hasDepth && (
         <div className={row}>
           <label htmlFor="depth">Depth (m)</label>
-          <select
+          <select 
             id="depth"
             value={form.depth}
             onChange={(e) => setForm((prev) => ({ ...prev, depth: e.target.value }))}
@@ -178,9 +178,33 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
         </div>
       )}
 
+      {([
+        { name: "depth_min", label: "Volume min depth (m)", step: "any" },
+        { name: "depth_max", label: "Volume max depth (m)", step: "any" },
+        { name: "depth_gap", label: "Layer gap", step: "0.01" },
+      ] as const).map(({ name, label, step }) => (
+        <div key={name} className={row}>
+          <label htmlFor={name}>{label}</label>
+          <input
+            className="w-20 text-end"
+            type="number"
+            id={name}
+            min={0}
+            step={step}
+            value={form[name]}
+            onChange={(e) => setForm((prev) => ({ ...prev, [name]: e.target.value }))}
+          />
+        </div>
+      ))}
+
+      <div className={row}>
+        <label htmlFor="grid">Lat/lon grid</label>
+        <Toggle id="grid" checked={form.grid} onChange={(value) => setForm((prev) => ({ ...prev, grid: value }))} />
+      </div>
+
       <div className={row}>
         <label htmlFor="ocean">Ocean</label>
-        <select id="ocean" value={form.ocean} onChange={(e) => onOcean(e.target.value as OceanKey | "custom")}>
+        <select className="bg-sky-400" id="ocean" value={form.ocean} onChange={(e) => onOcean(e.target.value as OceanKey | "custom")}>
           {(Object.keys(REGIONS) as OceanKey[]).map((key) => (
             <option key={key} value={key}>{REGIONS[key].label}</option>
           ))}

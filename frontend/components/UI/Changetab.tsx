@@ -8,6 +8,7 @@ import Maptab from "../Maptab";
 import Globetab from "../Globetab";
 import Volumetab from "../Volumetab";
 import Docs from "../Docs";
+import Volumesphrtab from "../Volumesphrtab";
 
 
 export default function Changetab(){
@@ -15,6 +16,7 @@ export default function Changetab(){
        { id:"map",label:"Map"},
        { id:"vol",label:"Volume"},
        { id:"globe",label:"Globe"},
+       {id:"vols",label:"Volume Spr"},
        { id:"docs",label:"Documentation"}]
     const tabs=["wel","globe","map","docs","vol"]
     const[show,setshow]=useState("wel");
@@ -70,6 +72,7 @@ export default function Changetab(){
           {show=="map"&&<Maptab/>}
           {show=="globe"&&<Globetab/>}
           {show=="vol"&&<Volumetab/>}
+          {show=="vols"&&<Volumesphrtab/>}
           {show=="docs"&&<Docs/>}
     </div>
 }

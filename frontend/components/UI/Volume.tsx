@@ -1,302 +1,170 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { LEVELS, useOceanTexture, type OceanFormValues } from "@/components/OceanMap";
+import { Billboard, Line, OrbitControls, Text } from "@react-three/drei";
+import { LEVELS, formToProps, getVariable, type Box } from "@/components/OceanMap";
 import { useForm } from "@/context/FormContext";
-import Link from "next/link";
+import { useVolumeTextures } from "@/context/VolumeTextureContext";
 
-const SLICE_SPACING = 0.06; // tighter vertical spacing between stacked layers
-const SLICE_OPACITY = 0.5;
-const TTL_MS = 30 * 60 * 1000; // 30 minutes
-const DEPTH_SLICES = LEVELS.filter((_, idx) => idx % 3 === 0);
+const SIZE = 12; // longest horizontal side, scene units
+const PAD = 0.02; // space above the top layer and below the bottom layer
+const OPACITY = 1;
 
-interface CachedTextureEntry {
-  key: string;
-  dateKey: string;
-  createdAt: number;
-  texture: THREE.CanvasTexture;
+type Point = [number, number, number];
+
+/** Round tick values between min and max. */
+function ticks(min: number, max: number, count = 6) {
+  const raw = (max - min) / count;
+  const base = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * base).find((s) => s >= raw)!;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Number(v.toFixed(6)));
+  return out;
 }
 
-/**
- * Module-scoped (session-lifetime) GPU texture cache:
- * - Automatically gone on full page refresh or tab close (in-memory only).
- * - Expires and disposes entries after 30 minutes.
- * - Evicts/disposes older entries when a new date/period/dataset/variable arrives.
- */
-class VolumeTextureSessionCache {
-  private entries = new Map<string, CachedTextureEntry>();
-  private activeDateKey: string | null = null;
-  private sweepTimer: ReturnType<typeof setInterval> | null = null;
+const latText = (v: number) => `${Math.abs(v)}°${v > 0 ? "N" : v < 0 ? "S" : ""}`;
+const lonText = (v: number) => `${Math.abs(v)}°${v > 0 && v < 180 ? "E" : v < 0 && v > -180 ? "W" : ""}`;
 
-  constructor() {
-    if (typeof window !== "undefined") {
-      this.sweepTimer = setInterval(() => this.pruneExpired(), 60_000);
-      window.addEventListener("pagehide", this.handleUnload);
-      window.addEventListener("beforeunload", this.handleUnload);
-    }
-  }
-
-  private handleUnload = () => {
-    this.clearAll();
-  };
-
-  private makeDateKey(form: OceanFormValues) {
-    return `${form.period}|${form.date}|${form.group}|${form.data}|${form.color}`;
-  }
-
-  private makeEntryKey(form: OceanFormValues, depthVal: number) {
-    return `${this.makeDateKey(form)}|slice|${depthVal}`;
-  }
-
-  /** Explicit session check: returns cached CanvasTexture if present and not expired, else null. */
-  public hasValidSessionTexture(form: OceanFormValues, depthVal: number, now = Date.now()): THREE.CanvasTexture | null {
-    const key = this.makeEntryKey(form, depthVal);
-    const existing = this.entries.get(key);
-    if (!existing) return null;
-    if (now - existing.createdAt >= TTL_MS) {
-      existing.texture.dispose();
-      this.entries.delete(key);
-      return null;
-    }
-    return existing.texture;
-  }
-
-  public syncDateScope(form: OceanFormValues) {
-    const nextDateKey = this.makeDateKey(form);
-    if (this.activeDateKey && this.activeDateKey !== nextDateKey) {
-      for (const [key, entry] of this.entries.entries()) {
-        if (entry.dateKey !== nextDateKey) {
-          entry.texture.dispose();
-          this.entries.delete(key);
-        }
-      }
-    }
-    this.activeDateKey = nextDateKey;
-    this.pruneExpired();
-  }
-
-  public pruneExpired(now = Date.now()) {
-    for (const [key, entry] of this.entries.entries()) {
-      if (now - entry.createdAt >= TTL_MS) {
-        entry.texture.dispose();
-        this.entries.delete(key);
-      }
-    }
-  }
-
-  public getOrCreateFromUrl(
-    form: OceanFormValues,
-    depthVal: number,
-    url: string,
-    onReady: (tex: THREE.CanvasTexture) => void,
-  ) {
-    this.syncDateScope(form);
-    const cached = this.hasValidSessionTexture(form, depthVal);
-    if (cached) {
-      onReady(cached);
-      return;
-    }
-
-    const key = this.makeEntryKey(form, depthVal);
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (cancelled) return;
-      // Re-check right before creating in case another callback already cached it
-      const raceCached = this.hasValidSessionTexture(form, depthVal);
-      if (raceCached) {
-        onReady(raceCached);
-        return;
-      }
-
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth || img.width || 1;
-      canvas.height = img.naturalHeight || img.height || 1;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0);
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.wrapS = THREE.ClampToEdgeWrapping;
-      texture.wrapT = THREE.ClampToEdgeWrapping;
-      texture.needsUpdate = true;
-
-      const prev = this.entries.get(key);
-      if (prev && prev.texture !== texture) prev.texture.dispose();
-
-      this.entries.set(key, {
-        key,
-        dateKey: this.makeDateKey(form),
-        createdAt: Date.now(),
-        texture,
-      });
-      onReady(texture);
-    };
-    img.src = url;
-
-    return () => {
-      cancelled = true;
-    };
-  }
-
-  public clearAll() {
-    for (const entry of this.entries.values()) {
-      entry.texture.dispose();
-    }
-    this.entries.clear();
-    this.activeDateKey = null;
-  }
+function Label({ position, children }: { position: Point; children: string }) {
+  return (
+    <Billboard position={position}>
+      {/* Own Suspense, so loading the font does not blank the whole scene */}
+      <Suspense fallback={null}>
+        <Text fontSize={0.28} color="white" anchorX="center" anchorY="middle">
+          {children}
+        </Text>
+      </Suspense>
+    </Billboard>
+  );
 }
 
-const sessionCache = new VolumeTextureSessionCache();
-
-interface ReadySlice {
-  depth: number;
-  index: number;
-  texture: THREE.CanvasTexture;
+/** Plane covering only the selected box of the whole-world texture. */
+function useBoxPlane(box: Box, width: number, length: number) {
+  const { latMin, latMax, lonMin, lonMax } = box;
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(width, length);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(
+        i,
+        (lonMin + 180 + uv.getX(i) * (lonMax - lonMin)) / 360,
+        (latMin + 90 + uv.getY(i) * (latMax - latMin)) / 180,
+      );
+    }
+    return g;
+  }, [latMin, latMax, lonMin, lonMax, width, length]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return geometry;
 }
 
-function Block({ slices }: { slices: ReadySlice[] }) {
+interface SceneProps {
+  box: Box;
+  depths: number[];
+  gap: number;
+  showGrid: boolean;
+  textures: Record<number, THREE.CanvasTexture>;
+}
+
+function Scene({ box, depths, gap, showGrid, textures }: SceneProps) {
+  const { latMin, latMax, lonMin, lonMax } = box;
+  const scale = SIZE / Math.max(lonMax - lonMin, latMax - latMin);
+  const width = (lonMax - lonMin) * scale;
+  const length = (latMax - latMin) * scale;
+  const geometry = useBoxPlane(box, width, length);
+
+  const height = Math.max(depths.length - 1, 0) * gap;
+  const top = height / 2;
+  const yMin = -height / 2 - PAD;
+  const yMax = top + PAD;
+  const right = width / 2;
+  const front = length / 2;
+
+  // West is left, south is at the front
+  const x = (lon: number) => (lon - (lonMin + lonMax) / 2) * scale;
+  const z = (lat: number) => ((latMin + latMax) / 2 - lat) * scale;
+
+  const lons = ticks(lonMin, lonMax);
+  const lats = ticks(latMin, latMax);
+  const every = Math.max(1, Math.ceil(0.3 / gap)); // keeps depth labels from overlapping
+
+  const grid: Point[] = [
+    ...lons.flatMap((v): Point[] => [[x(v), yMin, -front], [x(v), yMin, front]]),
+    ...lats.flatMap((v): Point[] => [[-right, yMin, z(v)], [right, yMin, z(v)]]),
+  ];
+
   return (
     <>
-      {slices.map((slice) => (
-        <mesh
-          key={slice.depth}
-          position={[0, -slice.index * SLICE_SPACING, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <planeGeometry args={[12, 9, 64, 64]} />
-          <meshStandardMaterial
-            map={slice.texture}
-            
-            
-            transparent
-            opacity={SLICE_OPACITY}
-            alphaTest={0.02}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+      {depths.map((depth, i) =>
+        textures[depth] ? (
+          <mesh key={depth} geometry={geometry} position={[0, top - i * gap, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <meshBasicMaterial
+              map={textures[depth]}
+              transparent
+              opacity={OPACITY}
+              alphaTest={0.01}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+              toneMapped={false}
+            />
+          </mesh>
+        ) : null,
+      )}
+
+      {showGrid && grid.length > 0 && <Line points={grid} segments color="#94a3b8" lineWidth={1} />}
+
+      {/* Axes start at the front bottom right corner */}
+      <Line points={[[right, yMin, front], [-right, yMin, front]]} color="#f87171" lineWidth={2} />
+      <Line points={[[right, yMin, front], [right, yMin, -front]]} color="#4ade80" lineWidth={2} />
+      <Line points={[[right, yMin, front], [right, yMax, front]]} color="#60a5fa" lineWidth={2} />
+
+      {lons.map((v) => (
+        <Label key={`lon${v}`} position={[x(v), yMin, front + 0.4]}>{lonText(v)}</Label>
       ))}
+      {lats.map((v) => (
+        <Label key={`lat${v}`} position={[right + 0.5, yMin, z(v)]}>{latText(v)}</Label>
+      ))}
+      {depths.map((depth, i) =>
+        i % every === 0 ? (
+          <Label key={`d${depth}`} position={[right + 0.6, top - i * gap, front + 0.3]}>{`${depth} m`}</Label>
+        ) : null,
+      )}
+
+      <Label position={[0, yMin, front + 1]}>Longitude</Label>
+      <Label position={[right + 1.6, yMin, 0]}>Latitude</Label>
+      <Label position={[right + 0.6, yMax + 0.4, front + 0.3]}>Depth (m)</Label>
     </>
   );
 }
 
-function useDepthSliceUrls(form: OceanFormValues) {
-  const opts = { showLabels: false, showBorders: false, transparentLand: true } as const;
-
-  // Every 3rd index of LEVELS (0, 3, 6, ..., 48 -> 17 slices)
-  const s0 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[0]) }, 2, opts);
-  const s1 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[1]) }, 2, opts);
-  const s2 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[2]) }, 2, opts);
-  const s3 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[3]) }, 2, opts);
-  const s4 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[4]) }, 2, opts);
-  const s5 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[5]) }, 2, opts);
-  const s6 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[6]) }, 2, opts);
-  const s7 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[7]) }, 2, opts);
-  const s8 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[8]) }, 2, opts);
-  const s9 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[9]) }, 2, opts);
-  const s10 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[10]) }, 2, opts);
-  const s11 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[11]) }, 2, opts);
-  const s12 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[12]) }, 2, opts);
-  const s13 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[13]) }, 2, opts);
-  const s14 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[14]) }, 2, opts);
-  const s15 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[15]) }, 2, opts);
-  const s16 = useOceanTexture({ ...form, depth: String(DEPTH_SLICES[16]) }, 2, opts);
-
-  const entries = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13, s14, s15, s16];
-  const urls = useMemo(
-    () => entries.map((e) => e.url ?? null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    entries.map((e) => e.url),
-  );
-
-  return {
-    urls,
-    loading: entries.some((e) => e.loading),
-    error: entries.find((e) => e.error)?.error ?? null,
-  };
-}
-
 export default function Volume() {
   const { form } = useForm();
-  const { urls, loading, error } = useDepthSliceUrls(form);
+  const { textures, done, total, error } = useVolumeTextures();
+  const { box } = formToProps(form);
+  const { latMin, latMax, lonMin, lonMax } = box;
+  const validBox = latMin < latMax && lonMin < lonMax;
 
-  const [sliceTextures, setSliceTextures] = useState<Record<number, THREE.CanvasTexture>>({});
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const ttlInterval = setInterval(() => {
-      sessionCache.pruneExpired();
-    }, 60_000);
-
-    return () => {
-      mountedRef.current = false;
-      clearInterval(ttlInterval);
-    };
-  }, []);
-
-  useEffect(() => {
-    sessionCache.syncDateScope(form);
-
-    // Seed from existing session cache immediately so already-cached slices aren't recreated
-    const initialCached: Record<number, THREE.CanvasTexture> = {};
-    DEPTH_SLICES.forEach((depthVal, index) => {
-      const existing = sessionCache.hasValidSessionTexture(form, depthVal);
-      if (existing) initialCached[index] = existing;
-    });
-    setSliceTextures(initialCached);
-
-    const cleanups: Array<() => void> = [];
-    DEPTH_SLICES.forEach((depthVal, index) => {
-      if (initialCached[index]) return;
-      const url = urls[index];
-      if (!url) return;
-      const cleanup = sessionCache.getOrCreateFromUrl(form, depthVal, url, (tex) => {
-        if (!mountedRef.current) return;
-        setSliceTextures((prev) => (prev[index] === tex ? prev : { ...prev, [index]: tex }));
-      });
-      if (cleanup) cleanups.push(cleanup);
-    });
-
-    return () => {
-      cleanups.forEach((fn) => fn());
-    };
-  }, [form.period, form.date, form.group, form.data, form.color, urls]);
-
-  const readySlices = useMemo<ReadySlice[]>(
-    () =>
-      DEPTH_SLICES.map((depthVal, index) => {
-        const tex = sliceTextures[index];
-        return tex ? { depth: depthVal, index, texture: tex } : null;
-      }).filter((item): item is ReadySlice => item !== null),
-    [sliceTextures],
-  );
+  const hasDepth = getVariable(form.group, form.data)?.hasDepth;
+  const min = form.depth_min === "" ? 0 : Number(form.depth_min);
+  const max = form.depth_max === "" ? Infinity : Number(form.depth_max);
+  const depths = hasDepth ? LEVELS.filter((d) => d >= min && d <= max) : [LEVELS[0]];
+  const gap = Number(form.depth_gap) > 0 ? Number(form.depth_gap) : 0.06;
 
   return (
-    <div className="relative flex h-full w-full bg-radial from-gray-700 to-black rounded-xl">
-      <Canvas camera={{ position: [0, 5, 10] }}>
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[5, 8, 5]} intensity={1} />
+    <div className="relative flex h-full w-full rounded-xl aspect-square bg-radial from-gray-700 to-black">
+      <Canvas camera={{ position: [4, 6, 13] }}>
         <OrbitControls />
-        {readySlices.length > 0 && <Block slices={readySlices} />}
+        {validBox && <Scene box={box} depths={depths} gap={gap} showGrid={form.grid} textures={textures} />}
       </Canvas>
-      {loading && (
-        <p className="absolute left-0 top-0 m-6 rounded-md bg-gray-500 p-5 text-[16px] transition ease hover:rounded-2xl hover:bg-gray-400">
-          Loading map...
+      {(total === 0 || done < total) && (
+        <p className="absolute left-0 top-0 m-6 rounded-md bg-gray-500 p-3">
+          {total === 0 ? "Waiting for values to settle..." : `Building layers ${done}/${total}`}
         </p>
       )}
-      {error && !loading && (
-        <p className="absolute left-0 top-0 m-6 rounded-md bg-gray-500 p-3 transition ease hover:rounded-2xl hover:bg-gray-400">
-          {error}
-        </p>
+      {error && (
+        <p className="absolute bottom-0 left-0 m-6 rounded-md bg-gray-500 p-3">{error}</p>
       )}
-      </div>
+    </div>
   );
 }

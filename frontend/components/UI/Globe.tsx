@@ -26,8 +26,8 @@ function Globe({ dataUrl, depthUrl, overlayUrl }: { dataUrl: string; depthUrl: s
           map={dataMap}
           displacementMap={depthMap}
           displacementScale={0.3}
-          roughness={0}
-          metalness={0.1}
+          roughness={1}
+     
           alphaTest={0.02}
           side={THREE.DoubleSide}
         />
@@ -78,8 +78,8 @@ export default function OceanGlobe() {
   return (
     <div className="relative flex h-full w-full bg-radial from-gray-700 to-black rounded-xl ">
       <Canvas camera={{ position: [0, 0, 7] }}>
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[5, 5, 5]} intensity={1} />
+        <ambientLight intensity={1.5} />
+       
         <OrbitControls />
         {data.url && depth.url && overlay.url && (
           <Suspense fallback={null}>

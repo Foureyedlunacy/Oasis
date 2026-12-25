@@ -6,7 +6,7 @@ import Inputtab from '@/components/Inputtab';
 export default function Home(){
    
     return<>
-    <div className="h-screen w-full pt-16 ">
+    <div className="md:h-screen aspect-square md:aspect-auto w-screen  pt-16 ">
      <Volume/>
  <Link
         className="absolute active:bg-sky-400 font-bold active:text-sky-60 bottom-0 right-0 m-6 aspect-square w-10 rounded-2xl bg-sky-600 p-2 text-white transition ease-in-out hover:rounded-full"

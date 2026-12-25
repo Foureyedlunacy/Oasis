@@ -4,6 +4,7 @@ import { createContext, useContext, useState, ReactNode } from 'react'
 import { LEVELS } from '@/components/OceanMap'
 import type { OceanFormValues } from '@/components/OceanMap'
 import { MarkerProvider } from '@/context/MarkerContext'
+import { VolumeTextureProvider } from '@/context/VolumeTextureContext'
 
 export type FormState = OceanFormValues
 
@@ -31,12 +32,19 @@ export function FormProvider({ children }: { children: ReactNode }) {
     borders: true,
     markers: true,
     vectors: false,
+    depth_min: '0',
+    depth_max: '6000',
+    depth_gap: '0.06',
+    grid: true,
   })
 
-  // MarkerProvider sits here so every map and the marker list share one marker store
+  // MarkerProvider sits here so every map and the marker list share one marker store.
+  // VolumeTextureProvider sits here so layers build before the volume view is opened.
   return (
     <FormContext.Provider value={{ form, setForm }}>
-      <MarkerProvider>{children}</MarkerProvider>
+      <VolumeTextureProvider form={form}>
+        <MarkerProvider>{children}</MarkerProvider>
+      </VolumeTextureProvider>
     </FormContext.Provider>
   )
 }

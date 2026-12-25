@@ -516,6 +516,11 @@ export interface OceanFormValues {
   borders: boolean;
   markers: boolean;
   vectors: boolean;
+  /** Volume view only. */
+  depth_min: string;
+  depth_max: string;
+  depth_gap: string;
+  grid: boolean;
 }
 
 // An empty input becomes NaN, not 0
@@ -860,6 +865,64 @@ export function useOceanTexture(
   options: { transparentLand?: boolean; showLabels?: boolean; showBorders?: boolean } = {},
 ) {
   return useStitchedTexture({ ...formToProps(form), ...options }, zoom, true);
+}
+
+/* ------------------------------------------------------------------ */
+/* One depth layer for the volume view, abortable                       */
+/* ------------------------------------------------------------------ */
+
+const loadTileAbortable = (src: string, signal: AbortSignal) =>
+  new Promise<HTMLImageElement | null>((resolve) => {
+    if (signal.aborted) return resolve(null);
+    const img = new Image();
+    const finish = (result: HTMLImageElement | null) => {
+      signal.removeEventListener("abort", stop);
+      img.onload = img.onerror = null;
+      resolve(result);
+    };
+    const stop = () => {
+      finish(null);
+      img.src = ""; // cancels the download
+    };
+    signal.addEventListener("abort", stop);
+    img.crossOrigin = "anonymous";
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+
+/** Whole-world canvas of one depth, land see-through. null if aborted or no tiles. */
+export async function buildDepthTexture(form: OceanFormValues, depth: number, zoom: number, signal: AbortSignal) {
+  const { group, variable, period, date, colourmap, box } = formToProps(form);
+  const resolved = resolveLayer(group, variable, period, date);
+  if (!resolved.ok) throw new Error(resolved.error);
+  const problem = boxProblem(box);
+  if (problem) throw new Error(problem);
+
+  const style = buildStyle(colourmap, false, undefined, undefined, resolved.def.range);
+  const base = wmtsBase(resolved, style, "EPSG:4326", depth, 0);
+  const cols = 2 ** (zoom + 1);
+  const rows = 2 ** zoom;
+  const canvas = document.createElement("canvas");
+  canvas.width = cols * 256;
+  canvas.height = rows * 256;
+  const ctx = canvas.getContext("2d")!;
+
+  const jobs: Promise<boolean>[] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      jobs.push(
+        loadTileAbortable(`${base}&tilematrix=${zoom}&tilerow=${y}&tilecol=${x}`, signal).then((img) => {
+          if (img && !signal.aborted) ctx.drawImage(img, x * 256, y * 256, 256, 256);
+          return img !== null;
+        }),
+      );
+    }
+  }
+  const results = await Promise.all(jobs);
+  if (signal.aborted || !results.some(Boolean)) return null;
+  smoothSeam(canvas);
+  return canvas;
 }
 
 /* ------------------------------------------------------------------ */
