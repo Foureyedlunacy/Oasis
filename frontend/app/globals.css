@@ -19,3 +19,19 @@
     scrollbar-width: none;
   }
 }
+
+input[type="number"]{-moz-appearance: textfield; appearance: textfeild;}
+input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{
+  -webkit-appearance: none;
+  margin:0;
+}
+
+
+@utility inputfeild{
+  @apply outline-0  bg-sky-900 px-3 py-1 text-right w-40 rounded-sm focus:bg-sky-600 focus:text-sky-100
+  
+ 
+}
+@utility popuplist{
+  @apply bg-sky-950 text-right min-w-40 max-w-fit p-3 rounded-2xl outline-0 
+}

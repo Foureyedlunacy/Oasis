@@ -78,7 +78,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
 
   return (
     <div className="flex flex-col gap-2 p-5">
-      {/* Period toggles */}
+     
       <div className="flex flex-row gap-1" role="group" aria-label="Data period">
         {PERIODS.map((p) => (
           <button
@@ -87,8 +87,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
             aria-pressed={form.period === p.key}
             onClick={() => setPeriod(p.key)}
             className={`flex-1 rounded border px-2 py-1 text-sm ${
-              form.period === p.key ? "bg-sky-600 text-white border-sky-600" : "bg-transparent"
-            }`}
+              form.period === p.key ? "bg-sky-600 text-white border-sky-600" : "bg-transparent"}`}
           >
             {p.label}
           </button>
@@ -99,16 +98,19 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
         <label htmlFor="date">{form.period === "day" ? "Date" : form.period === "month" ? "Month" : "Year"}</label>
         {form.period === "day" && (
           <input
-            id="date"
+         className="inputfeild text-right [&::-webkit-calendar-picker-indicator]:hidden"      
+          id="date"
             type="date"
             min={limits.min}
             max={limits.max}
             value={form.date}
+            onClick={(e)=>e.currentTarget.showPicker()}
             onChange={(e) => setForm((prev) => ({ ...prev, date: e.target.value }))}
           />
         )}
         {form.period === "month" && (
           <input
+          className="inputfeild"
             id="date"
             type="month"
             min={limits.min}
@@ -118,8 +120,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
           />
         )}
         {form.period === "year" && (
-          <select className="bg-sky-400"
-            id="date"
+          <select  className="inputfeild"  id="date"
             value={form.date.slice(0, 4)}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, date: `${e.target.value}-${prev.date.slice(5, 7) || "01"}-01` }))
@@ -132,33 +133,33 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
         )}
       </div>
 
-      <div className={row}>
-        <label htmlFor="group">Data group</label>
-        <select id="group" className="bg-sky-400" value={form.group} onChange={(e) => onGroup(e.target.value as GroupKey)}>
+      <div className={row} > 
+        <label  htmlFor="group">Data group</label>
+        <select id="group"  className="inputfeild" value={form.group} onChange={(e) => onGroup(e.target.value as GroupKey)}>
           {GROUP_KEYS.map((key) => (
-            <option key={key} value={key}>{GROUPS[key].label}</option>
+            <option className="popuplist no-scrollbar" key={key} value={key}>{GROUPS[key].label}</option>
           ))}
         </select>
       </div>
 
       <div className={row}>
         <label htmlFor="data">Data variable</label>
-        <select id="data" value={form.data} onChange={(e) => onVariable(e.target.value)}>
+        <select  className="inputfeild" id="data" value={form.data} onChange={(e) => onVariable(e.target.value)}>
           {variables.map(([key, v]) => (
-            <option key={key} value={key}>{v.unit ? `${v.label} (${v.unit})` : v.label}</option>
+            <option className="popuplist" key={key} value={key}>{v.unit ? `${v.label} (${v.unit})` : v.label}</option>
           ))}
         </select>
       </div>
 
       <div className={row}>
         <label htmlFor="color">Map color</label>
-        <select className="bg-sky-400"
+        <select className="inputfeild"
           id="color"
           value={form.color}
           onChange={(e) => setForm((prev) => ({ ...prev, color: e.target.value as Colourmap }))}
         >
           {COLOURMAPS.map((c) => (
-            <option key={c} value={c}>{c}</option>
+            <option className="popuplist"  key={c} value={c}>{c}</option>
           ))}
         </select>
       </div>
@@ -167,12 +168,13 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
         <div className={row}>
           <label htmlFor="depth">Depth (m)</label>
           <select 
+          className="inputfeild no-scrollbar"
             id="depth"
             value={form.depth}
             onChange={(e) => setForm((prev) => ({ ...prev, depth: e.target.value }))}
           >
             {LEVELS.map((level) => (
-              <option key={level} value={level}>{level.toFixed(3)}</option>
+              <option className="popuplist no-scrollbar" key={level} value={level}>{level.toFixed(3)}</option>
             ))}
           </select>
         </div>
@@ -185,8 +187,8 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
       ] as const).map(({ name, label, step }) => (
         <div key={name} className={row}>
           <label htmlFor={name}>{label}</label>
-          <input
-            className="w-20 text-end"
+          <input 
+           className="inputfeild"
             type="number"
             id={name}
             min={0}
@@ -204,11 +206,11 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
 
       <div className={row}>
         <label htmlFor="ocean">Ocean</label>
-        <select className="bg-sky-400" id="ocean" value={form.ocean} onChange={(e) => onOcean(e.target.value as OceanKey | "custom")}>
+        <select className="inputfeild" value={form.ocean} onChange={(e) => onOcean(e.target.value as OceanKey | "custom")}>
           {(Object.keys(REGIONS) as OceanKey[]).map((key) => (
-            <option key={key} value={key}>{REGIONS[key].label}</option>
+            <option className="popuplist" key={key} value={key}>{REGIONS[key].label}</option>
           ))}
-          <option value="custom">Custom area</option>
+          <option className="popuplist" value="custom">Custom area</option>
         </select>
       </div>
 
@@ -220,8 +222,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
       ] as const).map(({ name, label }) => (
         <div key={name} className={row}>
           <label htmlFor={name}>{label}</label>
-          <input
-            className="w-16 text-end"
+          <input className="inputfeild"
             type="number"
             id={name}
             name={name}

@@ -12,7 +12,7 @@ export default function Maptab(){
 
      <div className="flex flex-col md:flex-row h-[60vh] p-5 gap-3">
         
-            <div className=" md:w-[27vw] w-full h-[100vw] md:h-[27vw] aspect-square rounded-xl">
+            <div className=" md:w-[27vw] w-full h-[100vw] md:h-[27vw] z-5 aspect-square rounded-xl">
               
          <OceanMap 
                     variable={form.data}

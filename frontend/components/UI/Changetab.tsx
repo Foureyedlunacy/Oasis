@@ -16,9 +16,9 @@ export default function Changetab(){
        { id:"map",label:"Map"},
        { id:"vol",label:"Volume"},
        { id:"globe",label:"Globe"},
-       {id:"vols",label:"Volume Spr"},
+       {id:"vols",label:"Volume globe"},
        { id:"docs",label:"Documentation"}]
-    const tabs=["wel","globe","map","docs","vol"]
+    const tabs=["wel","globe","map","docs","vol","vols"]
     const[show,setshow]=useState("wel");
     const video=useRef<HTMLVideoElement>(null)
     const isDesktop = useMediaQuery('(min-width: 768px)')
@@ -29,35 +29,40 @@ export default function Changetab(){
             v.play();
         }
     }
-   useEffect(()=>{
-     document.getElementById("wel")?.classList.add("bg-sky-500")
-  
-   },[])
+   
      
       useEffect(() => { 
     
     for(let i=0;i<tabs.length;i++){
       
       if(show===tabs[i]){
-        document.getElementById(tabs[i])?.classList.add("bg-sky-500");
+        document.getElementById(tabs[i])?.classList.add("bg-sky-950");
+         document.getElementById(tabs[i])?.classList.remove("text-sky-950");
+                document.getElementById(tabs[i])?.classList.add("text-sky-300");
+      
       }else{  
-      document.getElementById(tabs[i])?.classList.remove("bg-sky-500");
+      document.getElementById(tabs[i])?.classList.remove("bg-sky-950");
+      document.getElementById(tabs[i])?.classList.remove("text-sky-300");
+      document.getElementById(tabs[i])?.classList.add("text-sky-950");
+   
+  
     }}},[show])
        
-    return<div className="h-full bg-white w-full">
-    <div className="h-16 w-full flex flex-row bg-sky-300 border-y-4 border-l-8  border-sky-300 border-b-sky-400 transition no-scrollbar ease-in-out  overflow-x-scroll ">
+    return<div className="h-full bg-white w-full no-scrollbar transition ease-in-out">
+    <div className="h-16 w-full flex flex-row bg-sky-300 border-y-8 border-l-8  border-sky-300 border-b-sky-950 transition no-scrollbar ease-in-out  overflow-x-scroll ">
          {isDesktop&&<button
             id="wel"
             onClick={()=>{setshow("wel");}}
-            className=" flex-1 bg-sky-500 rounded-t-2xl transition-all ease-in-out px-5"
+            className="  flex-1  font-semibold rounded-t-2xl transition-all ease-in-out px-5"
             >Welcome to OASIS</button>}
          {ids.map((id)=>(<button
             key={id.id}
             id={id.id}
+          
             onClick={()=>{
                 setshow(id.id)}
             }
-            className=" flex-1 rounded-t-2xl transition-all ease-in-out px-2"
+            className=" flex-1 font-semibold  rounded-t-2xl transition-all ease-in-out px-2"
             >{id.label}</button>
         ))}
 
@@ -65,7 +70,7 @@ export default function Changetab(){
 {/*<video ref={video} className="whale flex-2 object-contain h-full" src="/videos/whale.mp4" muted playsInline/>*/}
     </div>
         {show=="wel"&&(
-            <div className="w-full h-full bg-green-300 font-bold text-8xl flex ">
+            <div className="w-full text-sky-950 h-full bg-green-300 font-bold text-6xl flex ">
               welcome to oasis
             </div>
           )}

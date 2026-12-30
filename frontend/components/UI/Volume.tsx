@@ -152,7 +152,7 @@ export default function Volume() {
   const gap = Number(form.depth_gap) > 0 ? Number(form.depth_gap) : 0.06;
 
   return (
-    <div className="relative flex h-full w-full rounded-xl aspect-square bg-radial from-gray-700 to-black">
+    <div className="relative flex h-full w-full rounded-xl  aspect-square bg-radial from-gray-700 to-black">
       <Canvas camera={{ position: [4, 6, 13] }}>
         <OrbitControls />
         {validBox && <Scene box={box} depths={depths} gap={gap} showGrid={form.grid} textures={textures} />}

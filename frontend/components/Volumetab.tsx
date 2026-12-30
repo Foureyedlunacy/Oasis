@@ -24,8 +24,8 @@ export function Buttonbar({link}:{link:string}){
 }
 
 export default function Volumetab() {
-  return<div className=" flex flex-col md:flex-row h-[60vh] p-5 gap-3">
-          <div className=" md:w-[27vw] w-full h-[100vw] md:h-[27vw] aspect-square ">
+  return<div className=" flex flex-col md:flex-row  h-[60vh] p-5 gap-3">
+          <div className=" md:w-[27vw]  w-full h-[100vw] md:h-[27vw] aspect-square z-5">
       <Volume/>
       
    

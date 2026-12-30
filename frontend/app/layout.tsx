@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${borel.variable} ${varela.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-[family-name:var(--font-varela)]">
+      <body className="no-scrollbar min-h-full flex flex-col font-[family-name:var(--font-varela)]">
          <FormProvider><Navbar />
         {children}</FormProvider>
         
