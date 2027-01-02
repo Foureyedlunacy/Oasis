@@ -35,3 +35,6 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 @utility popuplist{
   @apply bg-sky-950 text-right min-w-40 max-w-fit p-3 rounded-2xl outline-0 
 }
+@utility navbar{
+  @apply flex-1   font-semibold rounded-t-2xl transition-all ease-in-out px-5
+}

@@ -50,7 +50,7 @@ export default function VolumeGlobe() {
   const outer = INNER_RADIUS + Math.max(depths.length - 1, 0) * gap;
 
   return (
-    <div className="relative flex h-full w-full  bg-radial aspect-square from-gray-700 to-black">
+    <div className="relative flex h-full w-full rounded-xl bg-radial aspect-square from-gray-700 to-black">
       <Canvas camera={{ position: [0, 5, 14] }}>
         <OrbitControls />
         {depths.map((depth, i) =>

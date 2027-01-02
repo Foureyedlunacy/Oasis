@@ -8,7 +8,7 @@ import Inputtab from "@/components/Inputtab";
 export default function Home(){
     const {form}=useForm()
     return<>
-    <div className="h-screen w-full pt-16 bg-gray-600">
+    <div className="h-screen w-full pt-16 bg-black">
      <OceanMap
                         variable={form.data}
                         colourmap={form.color}
@@ -22,7 +22,7 @@ export default function Home(){
                             ,
                         }}
                          showZoomControl={false}
-                          showBorders={form.label}
+                          showBorders={form.label} showVectors
                          />
                          <Link
         className="absolute bottom-0 active:bg-sky-400 font-bold active:text-sky-60 right-0 m-6 aspect-square w-10 rounded-2xl bg-sky-600 p-2 text-white transition ease-in-out hover:rounded-full"
@@ -31,7 +31,7 @@ export default function Home(){
         O
       </Link>
     </div>
-      <section className='md:fixed transition ease-out  md:mt-26 md:left-0 md:h-fit md:min-w-fit md:max-w-[20vw] md:py-4 md:rounded-r-3xl  h-[92vh] w-full bg-black md:hover:opacity-50 text-white md:opacity-0 z-10'> 
+      <section className='md:fixed transition ease-out  md:mt-26 md:left-0 md:h-fit md:min-w-fit md:max-w-[20vw] md:py-4 md:rounded-r-3xl  h-fit w-full bg-black md:hover:opacity-50 text-white md:opacity-0 z-10'> 
                         <Inputtab />
                     </section>
     </>

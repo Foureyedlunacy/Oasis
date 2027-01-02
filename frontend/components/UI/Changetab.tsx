@@ -9,19 +9,15 @@ import Globetab from "../Globetab";
 import Volumetab from "../Volumetab";
 import Docs from "../Docs";
 import Volumesphrtab from "../Volumesphrtab";
+import { Welcome } from "./Welcome";
 
 
 export default function Changetab(){
-    const ids=[
-       { id:"map",label:"Map"},
-       { id:"vol",label:"Volume"},
-       { id:"globe",label:"Globe"},
-       {id:"vols",label:"Volume globe"},
-       { id:"docs",label:"Documentation"}]
+    
     const tabs=["wel","globe","map","docs","vol","vols"]
     const[show,setshow]=useState("wel");
     const video=useRef<HTMLVideoElement>(null)
-    const isDesktop = useMediaQuery('(min-width: 768px)')
+
     const playwhale=()=>{
         const v=video.current;
         if(v&&(v.paused || v.ended)){
@@ -31,48 +27,42 @@ export default function Changetab(){
     }
    
      
-      useEffect(() => { 
-    
-    for(let i=0;i<tabs.length;i++){
-      
-      if(show===tabs[i]){
-        document.getElementById(tabs[i])?.classList.add("bg-sky-950");
-         document.getElementById(tabs[i])?.classList.remove("text-sky-950");
-                document.getElementById(tabs[i])?.classList.add("text-sky-300");
-      
-      }else{  
-      document.getElementById(tabs[i])?.classList.remove("bg-sky-950");
-      document.getElementById(tabs[i])?.classList.remove("text-sky-300");
-      document.getElementById(tabs[i])?.classList.add("text-sky-950");
-   
-  
-    }}},[show])
        
-    return<div className="h-full bg-white w-full no-scrollbar transition ease-in-out">
-    <div className="h-16 w-full flex flex-row bg-sky-300 border-y-8 border-l-8  border-sky-300 border-b-sky-950 transition no-scrollbar ease-in-out  overflow-x-scroll ">
-         {isDesktop&&<button
+    return<div className="h-full bg-white w-full no-scrollbar transition ease-in-out z-40">
+   <div className="h-2 bg-sky-300 w-full"></div>
+    <div className="h-16 w-full flex flex-row bg-sky-300 border-l-8  border-sky-300 transition no-scrollbar ease-in-out  overflow-x-scroll ">
+        <button
             id="wel"
             onClick={()=>{setshow("wel");}}
-            className="  flex-1  font-semibold rounded-t-2xl transition-all ease-in-out px-5"
-            >Welcome to OASIS</button>}
-         {ids.map((id)=>(<button
-            key={id.id}
-            id={id.id}
-          
-            onClick={()=>{
-                setshow(id.id)}
-            }
-            className=" flex-1 font-semibold  rounded-t-2xl transition-all ease-in-out px-2"
-            >{id.label}</button>
-        ))}
+            className={` navbar sm:hidden md:flex justify-center items-center   ${show==="wel"?'bg-sky-950 text-sky-300':"bg-sky-300 text-sky-950"}`}
+            >Welcome</button>
+            <button
+            id="map"
+            onClick={()=>{setshow("map");}}
+            className={` navbar  ${show==="map"?'bg-sky-950 text-sky-300':"bg-sky-300 text-sky-950"}`}
+           >Map</button>
+            <button
+            id="globe"
+            onClick={()=>{setshow("globe");}}
+            className={` navbar  ${show==="globe"?'bg-sky-950 text-sky-300':"bg-sky-300 text-sky-950"}`}
+              >Globe</button>
+            <button
+            id="vol"
+            onClick={()=>{setshow("vol");}}
+           className={` navbar  ${show==="vol"?'bg-sky-950 text-sky-300':"bg-sky-300 text-sky-950"}`}
+             >Volume</button>
+            <button
+            id="vols"
+            onClick={()=>{setshow("vols");}}
+           className={` navbar  ${show==="vols"?'bg-sky-950 text-sky-300':"bg-sky-300 text-sky-950"}`}
+             >Volume Globe</button>
 
-{isDesktop&&<img className="whale flex-2" src={'/images/Navbar.png'} alt="logo" />}
+<img className="whale flex-2 " src={'/images/Navbar.png'} alt="logo" />
 {/*<video ref={video} className="whale flex-2 object-contain h-full" src="/videos/whale.mp4" muted playsInline/>*/}
     </div>
+    <div className="md:h-4 h-2 bg-sky-950 w-full"></div>
         {show=="wel"&&(
-            <div className="w-full text-sky-950 h-full bg-green-300 font-bold text-6xl flex ">
-              welcome to oasis
-            </div>
+            <Welcome/>
           )}
           {show=="map"&&<Maptab/>}
           {show=="globe"&&<Globetab/>}

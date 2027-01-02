@@ -17,7 +17,7 @@ export default function Home(){
       </Link>
    
     </div>
-      <section className='md:fixed transition ease-out  md:mt-26 md:left-0 md:h-fit md:min-w-fit md:max-w-[20vw] md:py-4 md:rounded-r-3xl  h-[92vh] w-full bg-black md:hover:opacity-50 text-white md:opacity-0 z-10'> 
+      <section className='md:fixed transition ease-out  md:mt-26 md:left-0 md:h-fit md:min-w-fit md:max-w-[20vw] md:py-4 md:rounded-r-3xl  h-fit w-full bg-black md:hover:opacity-50 text-white md:opacity-0 z-10'> 
                         <Inputtab />
                     </section>
     </>

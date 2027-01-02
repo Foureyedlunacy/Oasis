@@ -110,7 +110,7 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
         )}
         {form.period === "month" && (
           <input
-          className="inputfeild"
+          className="inputfeild [&::-webkit-calendar-picker-indicator]:hidden"
             id="date"
             type="month"
             min={limits.min}
@@ -241,7 +241,14 @@ export default function Inputtab({ markerIds = ["default"] }: Props) {
           onChange={(value) => setForm((prev) => ({ ...prev, label: value }))}
         />
       </div>
-
+        <div className={row}>
+        <label htmlFor="landmass">LandMass</label>
+        <Toggle
+          id="landmass"
+          checked={form.landmass}
+          onChange={(value) => setForm((prev) => ({ ...prev, landmass: value }))}
+        />
+      </div>
       <div className={row}>
         <label htmlFor="borders">Borders</label>
         <Toggle

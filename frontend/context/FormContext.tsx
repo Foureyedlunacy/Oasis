@@ -1,22 +1,41 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, ReactNode } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { LEVELS } from '@/components/OceanMap'
 import type { OceanFormValues } from '@/components/OceanMap'
+import { VARIABLE_RANGES } from '@/components/oceanRanges'
 import { MarkerProvider } from '@/context/MarkerContext'
 import { VolumeTextureProvider } from '@/context/VolumeTextureContext'
 
-export type FormState = OceanFormValues
+// range_min and range_max are the colour range (what the legend and map use).
+// depth_min and depth_max are the depth limits for the volume, a different thing.
+export type FormState = OceanFormValues & {
+  range_min: string
+  range_max: string
+  /** Show the relief of the sea floor and the land in the volume view. */
+  landmass: boolean
+}
 
 type FormContextType = {
   form: FormState
-  setForm: React.Dispatch<React.SetStateAction<FormState>>
+  setForm: Dispatch<SetStateAction<FormState>>
 }
 
 const FormContext = createContext<FormContextType | null>(null)
 
+/**
+ * The usual colour range for a variable, as strings for the form.
+ * Edit the numbers in VARIABLE_RANGES (components/oceanRanges.ts).
+ * A variable with no entry there gets empty strings.
+ */
+export function defaultRangeFor(data: string): { range_min: string; range_max: string } {
+  const r = VARIABLE_RANGES[data]
+  return r ? { range_min: String(r.min), range_max: String(r.max) } : { range_min: '', range_max: '' }
+}
+
 export function FormProvider({ children }: { children: ReactNode }) {
-  const [form, setForm] = useState<FormState>({
+  const [form, setFormState] = useState<FormState>({
     group: 'physics',
     data: 'thetao',
     color: 'thermal',
@@ -34,9 +53,24 @@ export function FormProvider({ children }: { children: ReactNode }) {
     vectors: false,
     depth_min: '0',
     depth_max: '6000',
-    depth_gap: '0.06',
+    depth_gap: '0.03',
     grid: true,
+    landmass: true,
+    ...defaultRangeFor('thetao'),
   })
+
+  // Works like a normal setForm, with one addition: when the variable (data)
+  // changes, the colour range switches to that variable's usual range. If the
+  // same update also sets the range itself, that range is kept. You can still
+  // type your own range afterwards, and it stays until the variable changes.
+  const setForm = useCallback<Dispatch<SetStateAction<FormState>>>((action) => {
+    setFormState((prev) => {
+      const next = typeof action === 'function' ? (action as (s: FormState) => FormState)(prev) : action
+      const variableChanged = next.data !== prev.data
+      const rangeUntouched = next.range_min === prev.range_min && next.range_max === prev.range_max
+      return variableChanged && rangeUntouched ? { ...next, ...defaultRangeFor(next.data) } : next
+    })
+  }, [])
 
   // MarkerProvider sits here so every map and the marker list share one marker store.
   // VolumeTextureProvider sits here so layers build before the volume view is opened.
